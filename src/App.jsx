@@ -1,23 +1,28 @@
-import { useEffect , useState } from "react";
+import { useEffect, useState } from "react";
 import axios from "axios";
 import Navbar from "./components/Navbar";
-import {  IP_INFO_URL, IP_INFO_TOKEN, NOMINATIM_URL } from "./utils/config";
+import { NOMINATIM_URL, IP_INFO_URL, IP_INFO_TOKEN } from "./utils/config";
+import { countryToContinent } from "./utils/continentMap";
+
 
 export default function App() {
-  const [location, setLocation] = useState("");
+  const [location, setLocation] = useState("Detecting your location...");
   const [manualLocation, setManualLocation] = useState("");
 
-  // 1. IP-based location
+  // 1. IP-based location (auto on load)
   useEffect(() => {
     axios
       .get(`${IP_INFO_URL}?token=${IP_INFO_TOKEN}`)
       .then((res) => {
-        if (res.data.city) setLocation(res.data.city);
+        const { city, country } = res.data;
+       const code = res.data.country;
+       const continent = countryToContinent[code] || "Unknown";
+        setLocation(`${city}, ${country},${continent}`);
       })
-      .catch(() => setLocation("Unknown"));
+      .catch(() => setLocation("Unable to detect location"));
   }, []);
 
-  // 2. Geolocation API
+  // 2. Geolocation API (GPS)
   const detectLocation = () => {
     if ("geolocation" in navigator) {
       navigator.geolocation.getCurrentPosition(
@@ -28,12 +33,21 @@ export default function App() {
               `${NOMINATIM_URL}?format=json&lat=${latitude}&lon=${longitude}`
             );
             const data = await response.json();
-            setLocation(
-              data?.address?.city ||
-                data?.address?.town ||
-                data?.address?.state ||
-                "your area"
-            );
+            const city =
+              data?.address?.city || data?.address?.town || data?.address?.state;
+            const country = data?.address?.country;
+            const countryCode = data?.address?.country_code?.toUpperCase();
+
+            // Temporary continent mapping (minimal demo)
+            const continentMap = {
+              IN: "Asia",
+              US: "North America",
+              GB: "Europe",
+              AU: "Oceania",
+            };
+            const continent = continentMap[countryCode] || "Unknown";
+
+            setLocation(`${city}, ${country}, ${continent}`);
           } catch {
             setLocation("Unable to fetch location");
           }
@@ -62,7 +76,7 @@ export default function App() {
       <div className="flex flex-col items-center justify-center h-screen">
         <h1 className="text-2xl font-bold mb-4">
           {location
-            ? `Hello, you are in ${location}`
+            ? `Hello 👋, you are in ${location}`
             : "Detecting your location..."}
         </h1>
 
